@@ -1,0 +1,22 @@
+GET /salud
+  ANTES   : 200 application/json {"estado":"ok"}
+  DESPUES : 200 application/json {"estado":"ok"}
+  IGUAL
+
+GET /equipo
+  ANTES   : 200 application/json {"equipo":"Equipo NN"}
+  DESPUES : 200 application/json {"equipo":"Equipo NN"}
+  IGUAL
+
+GET /notas
+  ANTES   : 200 application/json {"promedio":3.625,"aprobado":true}
+  DESPUES : 200 application/json {"promedio":3.625,"aprobado":true}
+  IGUAL
+
+GET /no-existe
+  ANTES   : 404 application/json {"error":"Ruta no encontrada"}
+  DESPUES : 404 application/json {"error":"Ruta no encontrada"}
+  IGUAL
+
+Lógica probada sin servidor: calcularPromedio y estaAprobado OK
+RESULTADO: el comportamiento NO cambió (4 de 4 rutas idénticas).

@@ -1,0 +1,193 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<style>
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; color:#222; line-height:1.45; }
+h1 { color:#a3161a; margin:0 0 4px; } h2 { color:#a3161a; border-bottom:2px solid #f0d5d5; padding-bottom:4px; margin-top:22px; }
+.portada p { margin:3px 0; } .sub { color:#666; }
+pre { background:#f6f4f2; border:1px solid #ddd; border-radius:6px; padding:8px; font-size:7.6pt; line-height:1.3; white-space:pre-wrap; word-break:break-word; }
+.dos { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .dos h3 { margin:0 0 4px; font-size:10pt; }
+table { width:100%; border-collapse:collapse; font-size:9.5pt; } th,td { border:1px solid #ccc; padding:6px; text-align:left; vertical-align:top; } th { background:#f8e8e8; }
+.captura { border:2px dashed #a3161a; border-radius:8px; height:210px; display:flex; align-items:center; justify-content:center; color:#a3161a; text-align:center; padding:10px; margin:8px 0; }
+.salto { page-break-before:always; }
+</style></head><body>
+
+<div class="portada">
+<h1>Taller | Organización del código y despliegue en EC2</h1>
+<p class="sub">Buenas Prácticas de Desarrollo de Software · Corporación Universidad de la Costa</p>
+<p><b>Estudiante:</b> [NOMBRE COMPLETO]</p>
+<p><b>Repositorio:</b> [ENLACE AL REPOSITORIO]</p>
+<p><b>Fecha:</b> 27 de noviembre de 2026</p>
+</div>
+
+<h2>1. Las cuatro señales corregidas</h2>
+<table>
+<tr><th>Señal</th><th>Antes</th><th>Después</th></tr>
+<tr><td>Nombres sin significado</td><td><code>s</code>, <code>d</code>, <code>t</code>, <code>p</code></td><td><code>NOTAS_ESTUDIANTES</code>, <code>suma</code>, <code>promedio</code>, <code>manejarPeticion</code></td></tr>
+<tr><td>Lógica repetida</td><td><code>writeHead</code> + <code>end</code> copiados en 4 lugares</td><td>Una sola función <code>responder(res, codigo, datos)</code></td></tr>
+<tr><td>Función que hace más de una cosa</td><td>El handler enruta, calcula, decide y responde</td><td>Datos (<code>obtenerNotas</code>), lógica (<code>calcularPromedio</code>, <code>estaAprobado</code>), presentación (<code>responder</code>) y rutas separadas</td></tr>
+<tr><td>Números sueltos</td><td><code>p &gt;= 3.0</code>, <code>200</code>, <code>404</code>, <code>80</code></td><td><code>NOTA_MINIMA</code>, <code>CODIGO_OK</code>, <code>CODIGO_NO_ENCONTRADO</code>, <code>PUERTO</code></td></tr>
+</table>
+
+<h2 class="salto">2. Código antes y después</h2>
+<div class="dos"><div><h3>ANTES</h3><pre>// API entregada en clase (antes del refactor)
+const http = require(&#x27;http&#x27;);
+
+let d = [4.5, 3.5, 2.5, 4.0];
+
+const s = http.createServer((req, res) =&gt; {
+
+  if (req.url === &#x27;/salud&#x27;) {
+    res.writeHead(200, { &#x27;Content-Type&#x27;: &#x27;application/json&#x27; });
+    res.end(JSON.stringify({ estado: &#x27;ok&#x27; }));  return;
+  }
+  if (req.url === &#x27;/equipo&#x27;) {
+    res.writeHead(200, { &#x27;Content-Type&#x27;: &#x27;application/json&#x27; });
+    res.end(JSON.stringify({ equipo: &#x27;Equipo NN&#x27; }));  return;
+  }
+  if (req.url === &#x27;/notas&#x27;) {
+    let t = 0;
+    for (let i = 0; i &lt; d.length; i++) { t = t + d[i]; }
+    let p = t / d.length;
+    res.writeHead(200, { &#x27;Content-Type&#x27;: &#x27;application/json&#x27; });
+    res.end(JSON.stringify({ promedio: p, aprobado: p &gt;= 3.0 }));  return;
+  }
+  res.writeHead(404, { &#x27;Content-Type&#x27;: &#x27;application/json&#x27; });
+  res.end(JSON.stringify({ error: &#x27;Ruta no encontrada&#x27; }));
+});
+
+s.listen(process.env.PORT || 80);
+</pre></div><div><h3>DESPUÉS</h3><pre>&#x27;use strict&#x27;;
+
+/**
+ * API de notas (versión refactorizada).
+ *
+ * El comportamiento es idéntico al original: mismas rutas, mismos códigos
+ * de estado, mismas cabeceras y mismo cuerpo JSON. Solo cambia cómo está
+ * organizado el código.
+ */
+const http = require(&#x27;http&#x27;);
+
+// ----------------------------------------
+// Configuración (antes: números y textos sueltos dentro del código)
+// ----------------------------------------
+const PUERTO = process.env.PORT || 80;
+const NOMBRE_EQUIPO = &#x27;Equipo NN&#x27;;
+const NOTA_MINIMA = 3.0;
+const NOTAS_ESTUDIANTES = [4.5, 3.5, 2.5, 4.0];
+
+const CODIGO_OK = 200;
+const CODIGO_NO_ENCONTRADO = 404;
+const CABECERAS_JSON = { &#x27;Content-Type&#x27;: &#x27;application/json&#x27; };
+
+// ----------------------------------------
+// Datos: de dónde salen las notas. No decide reglas.
+// ----------------------------------------
+function obtenerNotas() {
+  return NOTAS_ESTUDIANTES;
+}
+
+// ----------------------------------------
+// Lógica: las reglas del negocio. No sabe nada de HTTP y se prueba sola.
+// ----------------------------------------
+function calcularPromedio(notas) {
+  const suma = notas.reduce((acumulado, nota) =&gt; acumulado + nota, 0);
+  return suma / notas.length;
+}
+
+function estaAprobado(promedio) {
+  return promedio &gt;= NOTA_MINIMA;
+}
+
+function construirResumenNotas(notas) {
+  const promedio = calcularPromedio(notas);
+  return { promedio, aprobado: estaAprobado(promedio) };
+}
+
+// ----------------------------------------
+// Presentación: una sola forma de responder (antes: repetida cuatro veces).
+// ----------------------------------------
+function responder(res, codigo, datos) {
+  res.writeHead(codigo, CABECERAS_JSON);
+  res.end(JSON.stringify(datos));
+}
+
+// ----------------------------------------
+// Rutas: cada una hace una sola cosa.
+// ----------------------------------------
+const RUTAS = {
+  &#x27;/salud&#x27;: (res) =&gt; responder(res, CODIGO_OK, { estado: &#x27;ok&#x27; }),
+  &#x27;/equipo&#x27;: (res) =&gt; responder(res, CODIGO_OK, { equipo: NOMBRE_EQUIPO }),
+  &#x27;/notas&#x27;: (res) =&gt;
+    responder(res, CODIGO_OK, construirResumenNotas(obtenerNotas())),
+};
+
+function manejarPeticion(req, res) {
+  const atenderRuta = RUTAS[req.url];
+
+  if (atenderRuta) {
+    atenderRuta(res);
+    return;
+  }
+
+  responder(res, CODIGO_NO_ENCONTRADO, { error: &#x27;Ruta no encontrada&#x27; });
+}
+
+// ----------------------------------------
+// Arranque
+// ----------------------------------------
+// Se exporta la lógica para poder probarla sin levantar el servidor.
+module.exports = { calcularPromedio, estaAprobado, construirResumenNotas };
+
+if (require.main === module) {
+  http.createServer(manejarPeticion).listen(PUERTO);
+}
+</pre></div></div>
+
+<h2 class="salto">3. El comportamiento no cambió</h2>
+<p>Con los datos <code>[4.5, 3.5, 2.5, 4.0]</code> se pidió cada ruta a la versión original y a la refactorizada, comparando código de estado, cabecera y cuerpo. La ruta <code>/notas</code> responde <b>promedio 3.625</b> y <b>aprobado true</b> en ambas.</p>
+<pre>GET /salud
+  ANTES   : 200 application/json {&quot;estado&quot;:&quot;ok&quot;}
+  DESPUES : 200 application/json {&quot;estado&quot;:&quot;ok&quot;}
+  IGUAL
+
+GET /equipo
+  ANTES   : 200 application/json {&quot;equipo&quot;:&quot;Equipo NN&quot;}
+  DESPUES : 200 application/json {&quot;equipo&quot;:&quot;Equipo NN&quot;}
+  IGUAL
+
+GET /notas
+  ANTES   : 200 application/json {&quot;promedio&quot;:3.625,&quot;aprobado&quot;:true}
+  DESPUES : 200 application/json {&quot;promedio&quot;:3.625,&quot;aprobado&quot;:true}
+  IGUAL
+
+GET /no-existe
+  ANTES   : 404 application/json {&quot;error&quot;:&quot;Ruta no encontrada&quot;}
+  DESPUES : 404 application/json {&quot;error&quot;:&quot;Ruta no encontrada&quot;}
+  IGUAL
+
+Lógica probada sin servidor: calcularPromedio y estaAprobado OK
+RESULTADO: el comportamiento NO cambió (4 de 4 rutas idénticas).
+</pre>
+<p>Respuesta de <code>/notas</code> en la instancia EC2 (después del refactor):</p>
+<div class="captura"><b>PEGAR AQUÍ:</b> captura de http://&lt;IP-PÚBLICA&gt;/notas en el navegador, con la IP visible en la barra de direcciones</div>
+
+<h2 class="salto">4. Despliegue en EC2</h2>
+<p><b>Instancia:</b> Amazon Linux 2023 · t3.micro · sin par de llaves · User data con la API refactorizada · Security Group con una sola regla de entrada (HTTP, TCP 80).</p>
+<p><b>IP pública:</b> [IP PÚBLICA] respondiendo en /notas y /equipo.</p>
+<div class="captura"><b>PEGAR AQUÍ:</b> captura de /equipo con la IP visible</div>
+<div class="captura"><b>PEGAR AQUÍ:</b> captura del Security Group → pestaña Inbound rules (solo HTTP 80, sin SSH)</div>
+
+<h2 class="salto">5. Tabla de decisiones</h2>
+<table>
+<tr><th style="width:28%">Pregunta</th><th>Respuesta</th></tr>
+<tr><td>¿Qué señal arreglé y qué pasaba si nadie la arreglaba?</td><td>Corregí las cuatro. Con <code>responder</code> repetida en 4 rutas, agregar una cabecera de seguridad exigía editar 4 sitios y bastaba olvidar uno para dejar rutas sin protección. Con el 3.0 suelto, cambiar la nota mínima obligaba a buscarlo dentro del código.</td></tr>
+<tr><td>¿Cómo comprobé que el comportamiento no cambió?</td><td>Ejecuté la API original y la refactorizada con los mismos datos y comparé estado, cabecera y cuerpo de las 4 rutas: 4 de 4 idénticas. <code>/notas</code> da 3.625 y aprobado true antes y después (sección 3).</td></tr>
+<tr><td>¿Por qué 0.0.0.0/0 en el puerto 80 sí es correcto?</td><td>Es una API pública: debe poder consultarla cualquiera en internet. Lo peligroso de 0.0.0.0/0 es abrir puertos administrativos (SSH, bases de datos); aquí solo se expone el puerto 80, que únicamente sirve las rutas de la API.</td></tr>
+<tr><td>¿Qué perdí y qué gané al cerrar SSH?</td><td>Perdí poder entrar a la máquina a inspeccionarla o arreglarla a mano. Gané eliminar el principal puerto de ataque y obligar a que todo quede en el user data, repetible y versionado. Si el script falla, se revisa el log del sistema en EC2 → Actions → Monitor and troubleshoot → Get system log, donde aparece la salida del user data.</td></tr>
+<tr><td>¿Cuánto costaría al mes dejarla prendida?</td><td>Unos 11,88 dólares al mes (t3.micro 7,59 + IPv4 pública 3,65 + disco 0,64), que es el 24% de los 50 dólares del semestre (11,88 / 50 = 23,8%).</td></tr>
+</table>
+
+<h2 class="salto">6. Cierre del laboratorio</h2>
+<div class="captura"><b>PEGAR AQUÍ:</b> captura de la instancia en estado <b>Terminated</b></div>
+<div class="captura"><b>PEGAR AQUÍ:</b> captura de la lista de Elastic IPs vacía (si no reservó ninguna, indíquelo)</div>
+</body></html>
